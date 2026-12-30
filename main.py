@@ -220,7 +220,7 @@ async def candidate_matcher(
 ):
     candidates = await load_candidates(db)
 
-    matches = match_candidates_from_offer(
+    matches =  await match_candidates_from_offer(
         offer=offer.model_dump(),
         candidates=candidates
     )

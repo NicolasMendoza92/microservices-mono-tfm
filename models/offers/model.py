@@ -19,7 +19,7 @@ class Offer(Base):
     createdAt=Column(Date)
     
 class OfferMatch(BaseModel):
-    id: int
+    id: str
     puesto: str
     empresa: str
     match_percentage: int

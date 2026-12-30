@@ -7,7 +7,6 @@ from dotenv import load_dotenv
 load_dotenv()
 
 DATABASE_URL = os.getenv("DATABASE_URL_PYTHON")
-print("DB URL:", os.getenv("DATABASE_URL_PYTHON"))
 
 ssl_context = ssl.create_default_context()
 
