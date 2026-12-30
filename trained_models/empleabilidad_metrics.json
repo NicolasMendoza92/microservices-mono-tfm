@@ -1,0 +1,55 @@
+{
+  "fecha": "2026-12-30",
+  "sklearn": "1.8.0",
+  "filas_train": 23114,
+  "filas_test": 5779,
+  "n_features": 69,
+  "params": {
+    "n_estimators": 100,
+    "max_depth": 10,
+    "min_samples_leaf": 4,
+    "min_samples_split": 10,
+    "class_weight": "balanced",
+    "random_state": 42
+  },
+  "segundos": {
+    "preprocesado": 8.2,
+    "entrenamiento": 0.3
+  },
+  "test_modelo_anterior_servido": {
+    "auc": 0.6731,
+    "f1_macro": 0.5296,
+    "accuracy": 0.5316,
+    "precision_apto": 0.4111,
+    "recall_apto": 0.8782,
+    "pct_apto": 0.7252
+  },
+  "train_modelo_nuevo": {
+    "auc": 0.7297,
+    "f1_macro": 0.6201,
+    "accuracy": 0.6244,
+    "precision_apto": 0.4674,
+    "recall_apto": 0.7631,
+    "pct_apto": 0.5542
+  },
+  "test_modelo_nuevo": {
+    "auc": 0.6832,
+    "f1_macro": 0.5939,
+    "accuracy": 0.5982,
+    "precision_apto": 0.4442,
+    "recall_apto": 0.7299,
+    "pct_apto": 0.5579
+  },
+  "importancias_top10": {
+    "Demandante_Empleo": 0.199,
+    "Formación_candidato_norm_grado": 0.1281,
+    "Experiencia_laboral_norm_limpiador": 0.1026,
+    "Formación_candidato_norm_primaria": 0.0719,
+    "Formación_candidato_norm_certificado": 0.0584,
+    "Edad": 0.0567,
+    "Formación_candidato_norm_bachillerato": 0.0513,
+    "Formación_candidato_norm_secundaria": 0.0388,
+    "Coche_Propio": 0.0341,
+    "Num_Idiomas": 0.023
+  }
+}

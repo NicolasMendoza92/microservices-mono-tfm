@@ -3,3 +3,8 @@
 **/__pycache__/
 *.py[cod]
 .env
+
+# Dataset y cuadernos del TFM: datos personales y de salud, nunca a git
+docs/*.xlsx
+docs/*.docx
+docs/*.ipynb
