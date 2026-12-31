@@ -134,9 +134,9 @@ El modelo no se está entrenando: se entrenó offline el 30/12/2026 y la API sol
 
 Siguientes pasos, en orden:
 1. ~~Probar un guardado real desde "Registrar Feedback" en local.~~ Hecho el 31/12/2026 con una ficha ficticia, ya borrada: guarda, avisa si falla sin cerrar el modal y borra en cascada.
-2. ~~Commit de los dos repos.~~ Subidos a `main` el 31/12/2026. Comprobar que Render y Vercel sirven esa versión.
-3. Volver a evaluar a los candidatos con ESO, FP o Máster.
-4. Decidir si se corrigen "Grado"/"Doctorado" y la prioridad de `trainingProfile` sobre la formación del CV.
+2. ~~Commit de los dos repos.~~ Subidos a `main` el 31/12/2026. Render (`2bd1186`) y Vercel (`3e2b914`) despliegan solos al subir a `main`; comprobado que sirven esas versiones. Render tarda unos 6 minutos.
+3. **Siguiente.** Volver a evaluar a los candidatos con ESO, FP, Máster, Grado o Doctorado, o con "Perfil de Formación" relleno. Primero contar cuántos son y decírselo al usuario: sobrescribe sus scores en la base. Antes, comprobar que Render sirve la última versión (ver abajo).
+4. ~~Corregir "Grado"/"Doctorado" y `trainingProfile`.~~ Decidido, aplicado y subido a `main` el 31/12/2026 (detalle en "Problemas conocidos").
 5. Reentrenar con feedback (sin empezar). Falta:
    - Guardar con cada feedback una copia de los datos con los que se evaluó. Hoy solo se guarda el score; si la ficha se edita después (p. ej., `jobSeeker` pasa a "no" tras la contratación), se entrenaría con información posterior al resultado.
    - Un script que una `feedbacks` y `candidates` al dataset; `train_employability.py` solo lee el Excel.
@@ -152,8 +152,8 @@ Siguientes pasos, en orden:
 Detectados leyendo y ejecutando el código; siguen sin corregir. Tenerlos en cuenta al documentar resultados. Los ya corregidos están al final de la sección.
 
 Afectan al score:
-- "Grado" (universitario) y "Doctorado" activan la feature `grado`, que en el dataset significa ESO o FP; lo equivalente sería `licenciado`.
-- Si el técnico rellena "Perfil de Formación" (`trainingProfile`), la formación del CV se ignora.
+- Los universitarios puntúan por debajo de ESO y FP con un perfil básico (0,45 frente a 0,55, no "apto"); con experiencia y skills, 0,53 frente a 0,56. Es lo que aprendió el modelo: en el dataset consiguió trabajo el 37 % de `licenciado` (n = 1.490) y el 42 % de `grado` (n = 11.217). Límite pendiente de explicar en el documento del TFM.
+- "Grado en curso" sigue contando como `grado` por parecido; "FP en curso" ya no cuenta como título.
 - Si falla la predicción, se devuelve 0,5 sin avisar al front.
 
 Afectan a datos o funcionalidad:
@@ -169,6 +169,9 @@ Corregidos en el back el 30/12/2026:
 Corregidos el 31/12/2026 (subidos a `main` en los dos repos):
 - Back: un candidato sin skills ya no provoca un 500; recibe una pregunta genérica.
 - Back: `traducir_formacion` convierte ESO y FP en `grado` (así los aprendió el modelo) y Máster en `licenciado` (no está en el dataset). Solo al servir. Mismo perfil de prueba: ESO y FP pasan de 0,43 a 0,54; Máster, de 0,43 a 0,45. "Interesado en FP" o "sin terminar" no cuentan.
+- Back: "Grado" universitario y "Doctorado" cuentan como `licenciado`, igual que Máster; Grado medio y superior siguen en `grado`. Se decidió así para que Grado no puntúe por encima de Máster y Licenciatura.
+- Back: "Perfil de Formación" (`trainingProfile`) se suma a la formación del CV; antes la sustituía. ESO + "Interesado en formarse" pasa de 0,43 a 0,55.
+- Para comprobar que Render sirve esta versión: `POST /process-candidate-data` con `{"id":"prueba","name":"Prueba","gender":"m","age":35,"birthCountry":"España","maritalStatus":"soltero","jobSeeker":true,"numLanguages":1,"education":[{"degree":"Grado","year":null}]}` → 0,45 (antes 0,55).
 - Front: `sendFeedback` guarda en la tabla nueva `feedbacks` (`POST /api/candidates/[id]/feedback`) junto con el score vigente. Si falla, el modal no se cierra. Borrar un candidato borra su feedback.
 - La tabla `feedbacks` ya está creada en Neon (31/12/2026, `npx prisma db push`) y el guardado está probado desde la interfaz en local.
 

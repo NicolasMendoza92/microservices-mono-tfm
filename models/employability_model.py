@@ -104,20 +104,25 @@ def estandarizar_entrada(
 
 # Niveles que pide el prompt de extracción y que rapidfuzz no reconoce por ser siglas
 # o no existir en el dataset. Se traducen a la etiqueta con la que se entrenó el modelo:
-# "Graduado en ESO" y los ciclos de FP se aprendieron como "grado"; Máster no aparece en
-# el dataset y se asimila al nivel universitario más alto que sí está ("licenciado").
+# "Graduado en ESO" y los ciclos de FP se aprendieron como "grado". Máster no aparece en
+# el dataset y se asimila al nivel universitario más alto que sí está ("licenciado"), igual
+# que Doctorado y el Grado universitario, que por parecido acabarían en "grado" (ESO o FP).
 # Solo se aplica al servir: el entrenamiento no pasa por aquí.
 EQUIVALENCIAS_FORMACION = [
-    (re.compile(r"\bmaster\b"), "licenciado"),
+    (re.compile(r"\bmaster\b|\bdoctorado\b"), "licenciado"),
     (re.compile(r"\be\.?s\.?o\b"), "grado"),
     (re.compile(r"\bf\.?p\b|\bformacion profesional\b"), "grado"),
+    # Grado medio y superior son ciclos de FP: se quedan en "grado".
+    (re.compile(r"\bgrado\b(?!\s+(medio|superior))"), "licenciado"),
 ]
-# "Interesado en FP" o "ESO sin terminar" no son un título obtenido.
-FORMACION_NO_OBTENIDA = re.compile(r"\b(interesad[oa]|no|sin|incomplet[oa])\b")
+# "Interesado en FP", "ESO sin terminar" o "Grado en curso" no son un título obtenido.
+FORMACION_NO_OBTENIDA = re.compile(
+    r"\b(interesad[oa]|no|sin|incomplet[oa]|en curso|cursando)\b"
+)
 
 
 def traducir_formacion(texto: str) -> str:
-    """Sustituye ESO, FP y Máster por la etiqueta equivalente del entrenamiento."""
+    """Sustituye los niveles de formación por la etiqueta equivalente del entrenamiento."""
     terminos = []
     for termino in texto.split(","):
         norm = normalizar(termino)
@@ -196,12 +201,14 @@ def _transform_data_for_employability_model(
     )
     cualidades = ", ".join(candidate_data.skills) if candidate_data.skills else ""
     puntos_debiles = candidate_data.weaknesses or ""
-    formacion_candidato = (
-        candidate_data.trainingProfile
-        if candidate_data.trainingProfile
-        else ", ".join([edu.degree for edu in candidate_data.education])
-        if candidate_data.education
-        else ""
+    # El perfil que escribe el técnico se suma a la formación del CV, no la sustituye
+    formacion_candidato = ", ".join(
+        texto
+        for texto in [
+            *(edu.degree for edu in candidate_data.education),
+            candidate_data.trainingProfile,
+        ]
+        if texto and texto.strip()
     )
 
     data_row: Dict[str, Any] = {
