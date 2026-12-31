@@ -107,6 +107,16 @@ Límites al interpretarlo (la calibración, la fuga y el corte temporal se midie
 - `Demandante_Empleo` puede recoger un estado posterior a la contratación (posible fuga de información, sin confirmar).
 - Con los candidatos más recientes (último 20 % por Id) el AUC baja a 0,646.
 
+Modelo actual por grupos (conjunto de prueba, medido el 31/12/2026):
+
+| Grupo | n | Consiguió trabajo | Marcado "apto" | Recall |
+|---|---|---|---|---|
+| Con / sin discapacidad (`Minusvalia`) | 141 / 5.638 | 27 % / 34 % | 18 % / 57 % | 34 % / 74 % |
+| Mujeres / hombres | 3.675 / 2.104 | 36 % / 31 % | 58 % / 52 % | 74 % / 71 % |
+| Demandante de empleo sí / no | 3.043 / 2.736 | 41 % / 26 % | 87 % / 21 % | 93 % / 37 % |
+
+El chi-cuadrado se calculó antes de partir los datos, con el conjunto de prueba incluido.
+
 `_transform_data_for_employability_model` replica el preprocesado del cuaderno: normaliza, asigna cada término a una etiqueta de `utils/tags.py` con rapidfuzz (umbral 70), aplica one-hot y reordena según `empleabilidad_features.joblib`. Cambiar `utils/tags.py` cambia las predicciones.
 
 No son modelos entrenados:
@@ -118,26 +128,53 @@ Evolución de la extracción: NER local de Hugging Face (`mrm8488/bert-spanish-c
 
 Código sin uso: `models/cv_summarizer.py` (BART), `utils/job_categories.py`, `utils/standard_*.py` y, en el front, `components/data-review-modal.tsx`.
 
+## Dónde quedamos (31/12/2026)
+
+El modelo no se está entrenando: se entrenó offline el 30/12/2026 y la API solo lo usa. El feedback se recoge, pero **el reentrenamiento con feedback no está hecho**.
+
+Siguientes pasos, en orden:
+1. ~~Probar un guardado real desde "Registrar Feedback" en local.~~ Hecho el 31/12/2026 con una ficha ficticia, ya borrada: guarda, avisa si falla sin cerrar el modal y borra en cascada.
+2. ~~Commit de los dos repos.~~ Subidos a `main` el 31/12/2026. Comprobar que Render y Vercel sirven esa versión.
+3. Volver a evaluar a los candidatos con ESO, FP o Máster.
+4. Decidir si se corrigen "Grado"/"Doctorado" y la prioridad de `trainingProfile` sobre la formación del CV.
+5. Reentrenar con feedback (sin empezar). Falta:
+   - Guardar con cada feedback una copia de los datos con los que se evaluó. Hoy solo se guarda el score; si la ficha se edita después (p. ej., `jobSeeker` pasa a "no" tras la contratación), se entrenaría con información posterior al resultado.
+   - Un script que una `feedbacks` y `candidates` al dataset; `train_employability.py` solo lee el Excel.
+   - Un criterio para elegir el resultado final si un candidato tiene varios feedbacks.
+   - Casos suficientes. El usuario maneja 5.000 como referencia; no es un umbral medido. Con unos cientos ya se puede medir el acierto del modelo.
+
+## Documento del TFM
+
+"Del dato al modelo: cómo se entrenó la plataforma de inserción laboral" (Claude Docs, privado, creado el 31/12/2026): https://claude.ai/artifact/15b3gNtMvJQqdGVqRS3CaP. Cubre la cadena de valor del dato, el entrenamiento, los resultados, los límites y la ética. Si cambian el modelo o las métricas, actualizarlo.
+
 ## Problemas conocidos
 
 Detectados leyendo y ejecutando el código; siguen sin corregir. Tenerlos en cuenta al documentar resultados. Los ya corregidos están al final de la sección.
 
 Afectan al score:
-- "ESO", "FP" y "Máster", valores que pide el prompt de extracción, no activan ninguna feature de formación.
+- "Grado" (universitario) y "Doctorado" activan la feature `grado`, que en el dataset significa ESO o FP; lo equivalente sería `licenciado`.
+- Si el técnico rellena "Perfil de Formación" (`trainingProfile`), la formación del CV se ignora.
 - Si falla la predicción, se devuelve 0,5 sin avisar al front.
 
 Afectan a datos o funcionalidad:
 - `/candidate-matcher` no consulta formación ni idiomas: Claude los recibe siempre vacíos.
 - Las ofertas sin fecha de inicio o fin nunca entran en `/offer-matcher`.
-- `/process-candidate-data` devuelve 500 si el candidato no tiene skills (`random.choice` sobre lista vacía).
-- El feedback de contratación (`sendFeedback`) está simulado y no se guarda: no hay ciclo de reentrenamiento.
+- El feedback de contratación se guarda en `feedbacks`, pero el reentrenamiento no lo usa todavía.
 - El `dockerfile` arranca `app.main:app`, pero el módulo es `main:app`.
 
 Corregidos en el back el 30/12/2026:
 - `*_Desconocido` nunca se activaba al servir: el modelo reentrenado ya no usa esas variables. Un perfil vacío pasa de 0,54 a 0,44 y deja de salir como "apto".
 - `db/session.py` imprimía la URL de la base, con la clave, en los logs.
 
-Pendiente (30/12/2026): rotar la clave de Neon y cambiarla en los dos `.env`, Render (`DATABASE_URL_PYTHON`) y Vercel (`DATABASE_URL`).
+Corregidos el 31/12/2026 (subidos a `main` en los dos repos):
+- Back: un candidato sin skills ya no provoca un 500; recibe una pregunta genérica.
+- Back: `traducir_formacion` convierte ESO y FP en `grado` (así los aprendió el modelo) y Máster en `licenciado` (no está en el dataset). Solo al servir. Mismo perfil de prueba: ESO y FP pasan de 0,43 a 0,54; Máster, de 0,43 a 0,45. "Interesado en FP" o "sin terminar" no cuentan.
+- Front: `sendFeedback` guarda en la tabla nueva `feedbacks` (`POST /api/candidates/[id]/feedback`) junto con el score vigente. Si falla, el modal no se cierra. Borrar un candidato borra su feedback.
+- La tabla `feedbacks` ya está creada en Neon (31/12/2026, `npx prisma db push`) y el guardado está probado desde la interfaz en local.
+
+Desplegado el 31/12/2026 en Render y Vercel con una base Neon nueva. Comprobado que Render sirve el modelo reentrenado (perfil casi vacío → 0,44). La clave de la base anterior sigue en el historial de git (commit `60bf952`): falta confirmar que esa base está borrada o con la clave rotada.
+
+Pendiente (31/12/2026): el cuaderno descarga el dataset desde un enlace de Google Drive; comprobar que no esté compartido con «cualquiera con el enlace».
 
 Corregidos en el front el 30/12/2026 (comprobar con `git log`/`git status` si ya están en un commit y desplegados):
 - El género se envía tal cual; antes todos los hombres se evaluaban como mujeres.

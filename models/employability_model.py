@@ -1,4 +1,5 @@
 import os
+import re
 import joblib
 import pandas as pd  
 import unicodedata
@@ -101,6 +102,33 @@ def estandarizar_entrada(
         etiquetas_detectadas.add(diccionario.get(item_norm, "Desconocido"))
     return list(etiquetas_detectadas)
 
+# Niveles que pide el prompt de extracción y que rapidfuzz no reconoce por ser siglas
+# o no existir en el dataset. Se traducen a la etiqueta con la que se entrenó el modelo:
+# "Graduado en ESO" y los ciclos de FP se aprendieron como "grado"; Máster no aparece en
+# el dataset y se asimila al nivel universitario más alto que sí está ("licenciado").
+# Solo se aplica al servir: el entrenamiento no pasa por aquí.
+EQUIVALENCIAS_FORMACION = [
+    (re.compile(r"\bmaster\b"), "licenciado"),
+    (re.compile(r"\be\.?s\.?o\b"), "grado"),
+    (re.compile(r"\bf\.?p\b|\bformacion profesional\b"), "grado"),
+]
+# "Interesado en FP" o "ESO sin terminar" no son un título obtenido.
+FORMACION_NO_OBTENIDA = re.compile(r"\b(interesad[oa]|no|sin|incomplet[oa])\b")
+
+
+def traducir_formacion(texto: str) -> str:
+    """Sustituye ESO, FP y Máster por la etiqueta equivalente del entrenamiento."""
+    terminos = []
+    for termino in texto.split(","):
+        norm = normalizar(termino)
+        if not FORMACION_NO_OBTENIDA.search(norm):
+            for patron, etiqueta in EQUIVALENCIAS_FORMACION:
+                if patron.search(norm):
+                    termino = etiqueta
+                    break
+        terminos.append(termino)
+    return ",".join(terminos)
+
 # --- REPLICACIÓN DE LAS ETIQUETAS DEL CUADERNO ---
 
 # --- FUNCIÓN CRÍTICA: _transform_data_for_employability_model ---
@@ -193,7 +221,7 @@ def _transform_data_for_employability_model(
         "Experiencia_laboral": experiencia_laboral,
         "Cualidades": cualidades,
         "Puntos_Debiles": puntos_debiles,
-        "Formación_candidato": formacion_candidato,
+        "Formación_candidato": traducir_formacion(formacion_candidato),
     }
 
     # Convertir a Series para aplicar lógica de pandas más fácil
